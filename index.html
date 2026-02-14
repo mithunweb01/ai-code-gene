@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Code Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+      padding: 20px;
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #00ff88;
+    }
+
+    textarea {
+      width: 100%;
+      height: 140px;
+      padding: 12px;
+      font-size: 16px;
+      background: #222;
+      color: white;
+      border: 1px solid #444;
+      border-radius: 6px;
+      resize: vertical;
+    }
+
+    select, button {
+      padding: 12px 16px;
+      margin: 12px 8px 12px 0;
+      font-size: 16px;
+      border-radius: 6px;
+    }
+
+    select {
+      background: #222;
+      color: white;
+      border: 1px solid #444;
+    }
+
+    button {
+      background: #00ff88;
+      color: black;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #00cc77;
+    }
+
+    pre {
+      background: #1a1a1a;
+      padding: 16px;
+      margin-top: 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 15px;
+      border: 1px solid #333;
+    }
+
+    .error {
+      color: #ff5555;
+    }
+  </style>
+</head>
+<body>
+
+<h2>🚀 AI Code Generator</h2>
+
+<textarea id="prompt" placeholder="Describe the code you want... (e.g. a python function to reverse a string)"></textarea>
+
+<div>
+  <select id="language">
+    <option value="Python">Python</option>
+    <option value="JavaScript">JavaScript</option>
+    <option value="HTML">HTML</option>
+    <option value="CSS">CSS</option>
+    <option value="React">React (JSX)</option>
+    <option value="TypeScript">TypeScript</option>
+  </select>
+
+  <button onclick="generateCode()">Generate Code</button>
+</div>
+
+<pre id="result">Your generated code will appear here...</pre>
+<script>
+async function generateCode() {
+  const promptInput = document.getElementById("prompt");
+  const langSelect  = document.getElementById("language");
+  const resultBox   = document.getElementById("result");
+
+  const prompt = promptInput.value.trim();
+  const language = langSelect.value;
+
+  if (!prompt) {
+    resultBox.textContent = "Please enter a description first.";
+    resultBox.className = "error";
+    return;
+  }
+
+  resultBox.textContent = "Generating... ⏳";
+  resultBox.className = "";
+
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer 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"
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",     // ← Updated & active model (Feb 2026)
+        messages: [
+          {
+            role: "system",
+            content: "You are an expert code generator. Respond with **clean code only**. No explanations, no markdown fences, no comments unless the user specifically asks for them."
+          },
+          {
+            role: "user",
+            content: `Generate ${language} code for this request: ${prompt}`
+          }
+        ],
+        max_tokens: 4096,          // Safe & higher for 3.3 series
+        temperature: 0.6,
+        top_p: 0.9
+      })
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      const msg = errData.error?.message || `HTTP error ${response.status}`;
+      throw new Error(msg);
+    }
+
+    const data = await response.json();
+    let code = data.choices?.[0]?.message?.content?.trim() || "";
+
+    // Clean up any leftover markdown wrappers
+    code = code.replace(/^```[\w]*\n?/, '').replace(/```$/, '').trim();
+
+    resultBox.textContent = code || "// No code generated – try rephrasing the prompt";
+    
+  } catch (error) {
+    console.error("Generation failed:", error);
+    let displayMsg = "Error generating code.\n\n" + error.message;
+
+    if (error.message.includes("decommissioned") || error.message.includes("no longer supported")) {
+      displayMsg += "\n\nModel is outdated — make sure you're using 'llama-3.3-70b-versatile'";
+    } else if (error.message.includes("401")) {
+      displayMsg += "\n\nAPI key invalid or revoked — check console.groq.com/keys";
+    } else if (error.message.includes("429")) {
+      displayMsg += "\n\nRate limit hit — wait 1-2 minutes and retry";
+    }
+
+    resultBox.textContent = displayMsg;
+    resultBox.className = "error";
+  }
+}
+</script>
+</body>
+</html>
